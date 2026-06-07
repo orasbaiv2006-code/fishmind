@@ -1,0 +1,41 @@
+patterns:
+  - "*.min.js"
+  - "*.min.css"
+  - "*.pb.go"
+  - "*_generated.*"
+  - "*.pyc"
+  - "*.class"
+
+directories:
+  - "vendor/"
+  - "node_modules/"
+  - ".git/"
+  - "dist/"
+  - "build/"
+  - "__pycache__/"
+
+binaries:
+  - "*.png"
+  - "*.jpg"
+  - "*.jpeg"
+  - "*.gif"
+  - "*.zip"
+  - "*.tar.gz"
+  - "*.pdf"
+  - "*.woff"
+  - "*.woff2"
+
+lock_files:
+  - "package-lock.json"
+  - "yarn.lock"
+  - "Gemfile.lock"
+  - "poetry.lock"
+  - "go.sum"
+
+doc_repo_specific:
+  directories:
+    - "00_INBOX/"
+    - "_assets/"
+    - "90_META/templates/"
+    - "90_META/schemas/"
+    - ".obsidian/"

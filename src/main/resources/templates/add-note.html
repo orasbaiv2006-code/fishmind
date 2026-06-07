@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Додати нотатку</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIINfQKFK5O8+JQG4pC4bM6G8e0IAB0EWJk="
+          crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    <style>
+        #map {
+            height: 240px;
+            min-height: 240px;
+            width: 100%;
+            background: #0f172a;
+        }
+
+        @media (min-width: 640px) {
+            #map {
+                height: 300px;
+                min-height: 300px;
+            }
+        }
+
+        /* Fallback на випадок, якщо CDN CSS Leaflet застосувався із затримкою. */
+        #map .leaflet-pane,
+        #map .leaflet-tile,
+        #map .leaflet-marker-icon,
+        #map .leaflet-marker-shadow,
+        #map .leaflet-tile-container,
+        #map .leaflet-pane > svg,
+        #map .leaflet-pane > canvas,
+        #map .leaflet-zoom-box,
+        #map .leaflet-image-layer,
+        #map .leaflet-layer {
+            position: absolute;
+            left: 0;
+            top: 0;
+        }
+
+        #map.leaflet-container {
+            overflow: hidden;
+            touch-action: pan-x pan-y;
+        }
+
+        #map .leaflet-tile {
+            display: block;
+            width: 256px !important;
+            height: 256px !important;
+            max-width: none !important;
+            max-height: none !important;
+            min-width: 256px;
+            min-height: 256px;
+            user-select: none;
+        }
+
+        #map .leaflet-tile-pane {
+            z-index: 200;
+        }
+
+        #map .leaflet-overlay-pane {
+            z-index: 400;
+        }
+
+        #map .leaflet-shadow-pane {
+            z-index: 500;
+        }
+
+        #map .leaflet-marker-pane {
+            z-index: 600;
+        }
+
+        #map .leaflet-tooltip-pane {
+            z-index: 650;
+        }
+
+        #map .leaflet-popup-pane {
+            z-index: 700;
+        }
+
+        #map .leaflet-top,
+        #map .leaflet-bottom {
+            position: absolute;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        #map .leaflet-top {
+            top: 0;
+        }
+
+        #map .leaflet-bottom {
+            bottom: 0;
+        }
+
+        #map .leaflet-left {
+            left: 0;
+        }
+
+        #map .leaflet-right {
+            right: 0;
+        }
+
+        #map .leaflet-control {
+            position: relative;
+            z-index: 800;
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-white">
+<header class="border-b border-white/10 bg-slate-950/80 backdrop-blur">
+    <nav class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+        <a href="/" class="shrink-0 text-lg font-bold tracking-tight">FishMind</a>
+        <div class="flex w-full flex-wrap gap-2 text-sm text-slate-300 sm:w-auto sm:flex-nowrap sm:gap-4">
+            <a href="/" class="hover:text-cyan-300">Головна</a>
+            <a href="/spots" class="hover:text-cyan-300">Мапа водойм</a>
+            <a href="/reports" class="hover:text-cyan-300">Звіти та Нотатки</a>
+            <a href="/knots" class="hover:text-cyan-300">Довідник Вузлів</a>
+            <a href="/add" class="text-cyan-300">Додати нотатку</a>
+        </div>
+    </nav>
+</header>
+
+<main class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <section class="mb-6 rounded-3xl border border-white/10 bg-gradient-to-br from-cyan-500/20 to-emerald-500/10 p-5 sm:mb-8 sm:p-8">
+        <p class="text-sm uppercase tracking-[0.3em] text-cyan-100">Покрокове додавання</p>
+        <h1 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl md:text-5xl"
+            th:text="${editing == true} ? 'Редагувати запис' : 'Додати рибальську нотатку'">
+            Додати рибальську нотатку
+        </h1>
+        <p class="mt-4 max-w-2xl text-slate-300">
+            Заповніть форму по кроках. Для водойм координати вводяться тільки числами,
+            а для вузлів посилання перевіряється браузером як URL.
+        </p>
+    </section>
+
+    <section th:if="${noteError != null}" class="mb-6 rounded-3xl border border-red-300/30 bg-red-500/10 p-5 text-red-100" th:text="${noteError}">
+        Помилка збереження.
+    </section>
+
+    <form action="/add" method="post" enctype="multipart/form-data" th:object="${note}" class="rounded-3xl border border-white/10 bg-white/5 p-4 shadow-2xl shadow-black/20 sm:p-6">
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{uploadedImageUrl}">
+
+        <div class="step-panel grid gap-6" data-step="0">
+            <div>
+                <p class="text-sm uppercase tracking-[0.3em] text-cyan-200">Крок 1 з 3</p>
+                <h2 class="mt-2 text-2xl font-bold">Заголовок і тип запису</h2>
+                <p class="mt-2 text-slate-400">Оберіть, яку саме інформацію додаєте до бази знань.</p>
+            </div>
+
+            <label class="grid gap-2">
+                <span class="text-sm font-semibold text-slate-300">Заголовок</span>
+                <input th:field="*{title}"
+                       id="title"
+                       maxlength="200"
+                       class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none"
+                       placeholder="Наприклад: Перспективна точка на ляща">
+            </label>
+
+            <label class="grid gap-2">
+                <span class="text-sm font-semibold text-slate-300">Тип</span>
+                <select th:field="*{type}"
+                        id="typeSelect"
+                        class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white focus:border-cyan-300 focus:outline-none">
+                    <option value="spot">Водойма</option>
+                    <option value="report">Звіт</option>
+                    <option value="knot-guide">Довідник вузлів</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="step-panel hidden grid gap-6" data-step="1">
+            <div>
+                <p class="text-sm uppercase tracking-[0.3em] text-emerald-200">Крок 2 з 3</p>
+                <h2 class="mt-2 text-2xl font-bold">Структуровані поля</h2>
+                <p class="mt-2 text-slate-400">Поля змінюються залежно від типу запису.</p>
+            </div>
+
+            <section class="grid gap-3 rounded-3xl border border-white/10 bg-slate-900/70 p-4 sm:p-5">
+                <div>
+                    <p class="text-sm font-semibold text-slate-200">Фото до нотатки</p>
+                    <p class="mt-1 text-sm leading-6 text-slate-400">
+                        Можна завантажити фото з комп'ютера або телефона. Воно автоматично додасться на початок Markdown.
+                    </p>
+                </div>
+                <input type="file"
+                       name="imageFile"
+                       accept="image/*"
+                       class="block w-full cursor-pointer rounded-2xl border border-white/10 bg-slate-950/80 text-sm text-slate-300 file:mr-4 file:border-0 file:bg-cyan-300 file:px-4 file:py-3 file:font-semibold file:text-slate-950 hover:file:bg-cyan-200">
+                <p th:if="${note.uploadedImageUrl != null && !note.uploadedImageUrl.isBlank()}"
+                   class="text-sm text-cyan-200">
+                    Поточне фото: <span class="font-mono" th:text="${note.uploadedImageUrl}">/uploads/photo.jpg</span>
+                </p>
+            </section>
+
+            <section id="spotFieldsSection" class="grid gap-5 rounded-3xl border border-cyan-300/20 bg-cyan-300/10 p-4 sm:p-5">
+                <div>
+                    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-200">Оберіть точку на мапі</p>
+                            <p class="mt-1 text-sm text-slate-400">
+                                Клікніть по водоймі або берегу. Координати автоматично запишуться у поля нижче.
+                            </p>
+                        </div>
+                        <span class="rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-100">
+                            Центр: Черкаси
+                        </span>
+                    </div>
+                    <div id="map" class="mt-3 overflow-hidden rounded-xl border border-white/10"></div>
+                </div>
+
+                <div class="grid gap-4 md:grid-cols-2">
+                    <label class="grid gap-2">
+                        <span class="text-sm font-semibold text-slate-300">Latitude / Широта</span>
+                        <input th:field="*{latitude}"
+                               id="latitude"
+                               type="number"
+                               step="any"
+                               readonly
+                               placeholder="50.760000"
+                               class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none read-only:cursor-not-allowed read-only:bg-slate-900">
+                    </label>
+
+                    <label class="grid gap-2">
+                        <span class="text-sm font-semibold text-slate-300">Longitude / Довгота</span>
+                        <input th:field="*{longitude}"
+                               id="longitude"
+                               type="number"
+                               step="any"
+                               readonly
+                               placeholder="30.520000"
+                               class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none read-only:cursor-not-allowed read-only:bg-slate-900">
+                    </label>
+                </div>
+
+                <label class="grid gap-2">
+                    <span class="text-sm font-semibold text-slate-300">Види риб</span>
+                    <input th:field="*{fishSpecies}"
+                           id="fishSpecies"
+                           class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none"
+                           placeholder="лящ, карась, окунь">
+                </label>
+            </section>
+
+            <section id="knotFieldsSection" class="hidden grid gap-5 rounded-3xl border border-amber-300/20 bg-amber-300/10 p-4 sm:p-5">
+                <label class="grid gap-2">
+                    <span class="text-sm font-semibold text-slate-300">Ім'я вузла</span>
+                    <input th:field="*{knotName}"
+                           id="knotName"
+                           maxlength="200"
+                           class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none"
+                           placeholder="Наприклад: Вузол Клінч">
+                </label>
+
+                <label class="grid gap-2">
+                    <span class="text-sm font-semibold text-slate-300">Посилання на YouTube-туторіал</span>
+                    <input th:field="*{knotVideoUrl}"
+                           id="knotVideoUrl"
+                           type="url"
+                           placeholder="https://youtube.com/..."
+                           class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none">
+                </label>
+
+                <label class="grid gap-2">
+                    <span class="text-sm font-semibold text-slate-300">Фото схеми вузла</span>
+                    <input th:field="*{knotImageUrl}"
+                           id="knotImageUrl"
+                           type="url"
+                           placeholder="Посилання на фото схеми вузла (URL)"
+                           class="min-h-14 rounded-2xl border border-white/10 bg-slate-950/80 px-5 text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none">
+                </label>
+
+                <label class="grid gap-2">
+                    <span class="text-sm font-semibold text-slate-300">Для чого використовується / Опис</span>
+                    <textarea th:field="*{knotDescription}"
+                              id="knotDescription"
+                              rows="3"
+                              class="rounded-2xl border border-white/10 bg-slate-950/80 px-5 py-4 text-white placeholder:text-slate-500 focus:border-amber-300 focus:outline-none"
+                              placeholder="Опишіть, для якої снасті, ліски або ситуації підходить цей вузол."></textarea>
+                </label>
+            </section>
+
+            <section id="reportFieldsSection" class="hidden rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-4 text-slate-300 sm:p-5">
+                Для звіту окремі числові поля не потрібні. На наступному кроці опишіть дату, погоду,
+                снасть, наживку, рибу та результат риболовлі.
+            </section>
+        </div>
+
+        <div class="step-panel hidden grid gap-6" data-step="2">
+            <div>
+                <p class="text-sm uppercase tracking-[0.3em] text-amber-200">Крок 3 з 3</p>
+                <h2 class="mt-2 text-2xl font-bold">Загальний опис</h2>
+                <p class="mt-2 text-slate-400">Цей текст стане основним змістом нотатки та буде проіндексований.</p>
+            </div>
+
+            <label id="generalContentSection" class="grid gap-2">
+                <span id="contentLabel" class="text-sm font-semibold text-slate-300">Опис або текст нотатки</span>
+                <textarea th:field="*{content}"
+                          id="content"
+                          rows="8"
+                          class="rounded-2xl border border-white/10 bg-slate-950/80 px-5 py-4 text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none"
+                          placeholder="Опишіть умови, наживки, глибину, під'їзд, спостереження або корисну пораду."></textarea>
+            </label>
+
+            <div id="knotStep3Hint" class="hidden rounded-2xl bg-slate-900/70 p-5 text-sm leading-6 text-slate-300">
+                Для вузла основний опис уже заповнено на кроці 2. Це поле можна залишити порожнім:
+                backend автоматично збере Markdown із фото схеми, назви вузла, опису та YouTube-посилання.
+            </div>
+        </div>
+
+        <div class="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" id="prevButton" class="w-full rounded-2xl border border-white/15 px-6 py-3 font-semibold text-white hover:border-cyan-300/60 hover:text-cyan-200 sm:w-auto">
+                Назад
+            </button>
+
+            <div class="order-first flex justify-center gap-2 sm:order-none" aria-label="Індикатор кроків">
+                <span class="step-dot h-3 w-3 rounded-full bg-cyan-300" data-dot="0"></span>
+                <span class="step-dot h-3 w-3 rounded-full bg-white/20" data-dot="1"></span>
+                <span class="step-dot h-3 w-3 rounded-full bg-white/20" data-dot="2"></span>
+            </div>
+
+            <div class="flex w-full gap-3 sm:w-auto">
+                <button type="button" id="nextButton" class="min-w-0 flex-1 rounded-2xl bg-cyan-300 px-6 py-3 font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 hover:bg-cyan-200 sm:flex-none">
+                    Далі
+                </button>
+                <button type="submit" id="submitButton" class="hidden min-w-0 flex-1 rounded-2xl bg-emerald-300 px-6 py-3 font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-200 sm:flex-none">
+                    <span th:text="${editing == true} ? 'Оновити та переіндексувати' : 'Зберегти та проіндексувати'">Зберегти та проіндексувати</span>
+                </button>
+            </div>
+        </div>
+    </form>
+</main>
+
+<script>
+    const panels = Array.from(document.querySelectorAll('.step-panel'));
+    const dots = Array.from(document.querySelectorAll('.step-dot'));
+    const prevButton = document.getElementById('prevButton');
+    const nextButton = document.getElementById('nextButton');
+    const submitButton = document.getElementById('submitButton');
+    const typeSelect = document.getElementById('typeSelect');
+
+    const titleInput = document.getElementById('title');
+    const contentInput = document.getElementById('content');
+    const latitudeInput = document.getElementById('latitude');
+    const longitudeInput = document.getElementById('longitude');
+    const fishSpeciesInput = document.getElementById('fishSpecies');
+    const knotNameInput = document.getElementById('knotName');
+    const knotVideoUrlInput = document.getElementById('knotVideoUrl');
+    const knotImageUrlInput = document.getElementById('knotImageUrl');
+    const knotDescriptionInput = document.getElementById('knotDescription');
+
+    const spotFieldsSection = document.getElementById('spotFieldsSection');
+    const knotFieldsSection = document.getElementById('knotFieldsSection');
+    const reportFieldsSection = document.getElementById('reportFieldsSection');
+    const knotStep3Hint = document.getElementById('knotStep3Hint');
+    const contentLabel = document.getElementById('contentLabel');
+    const mapElement = document.getElementById('map');
+
+    let currentStep = 0;
+    let leafletMap = null;
+    let spotMarker = null;
+    let mapResizeObserver = null;
+
+    function isSpot() {
+        return typeSelect.value === 'spot';
+    }
+
+    function isKnotGuide() {
+        return typeSelect.value === 'knot-guide';
+    }
+
+    function updateTypeSections() {
+        spotFieldsSection.classList.toggle('hidden', !isSpot());
+        knotFieldsSection.classList.toggle('hidden', !isKnotGuide());
+        reportFieldsSection.classList.toggle('hidden', isSpot() || isKnotGuide());
+        knotStep3Hint.classList.toggle('hidden', !isKnotGuide());
+        contentLabel.textContent = isSpot() ? 'Опис водойми' : 'Опис або текст нотатки';
+
+        titleInput.required = !isKnotGuide();
+        latitudeInput.required = isSpot();
+        longitudeInput.required = isSpot();
+        fishSpeciesInput.required = isSpot();
+        knotNameInput.required = isKnotGuide();
+        knotVideoUrlInput.required = isKnotGuide();
+        knotImageUrlInput.required = false;
+        knotDescriptionInput.required = isKnotGuide();
+        contentInput.required = !isKnotGuide();
+
+        if (isSpot() && currentStep === 1) {
+            showSpotMapAfterLayout();
+        }
+    }
+
+    function initializeSpotMap() {
+        if (!mapElement || typeof L === 'undefined') {
+            return;
+        }
+        if (currentStep !== 1 || !isSpot()) {
+            return;
+        }
+
+        const mapBounds = mapElement.getBoundingClientRect();
+        if (mapBounds.width < 50 || mapBounds.height < 50) {
+            setTimeout(initializeSpotMap, 100);
+            return;
+        }
+
+        const defaultLat = 49.444;
+        const defaultLng = 32.060;
+        const latitudeValue = latitudeInput.value.trim();
+        const longitudeValue = longitudeInput.value.trim();
+        const existingLat = Number(latitudeInput.value);
+        const existingLng = Number(longitudeInput.value);
+        const hasExistingCoordinates = latitudeValue !== ''
+                && longitudeValue !== ''
+                && Number.isFinite(existingLat)
+                && Number.isFinite(existingLng);
+        const initialLat = hasExistingCoordinates ? existingLat : defaultLat;
+        const initialLng = hasExistingCoordinates ? existingLng : defaultLng;
+        const initialZoom = hasExistingCoordinates ? 14 : 13;
+
+        if (!leafletMap) {
+            leafletMap = L.map('map').setView([initialLat, initialLng], initialZoom);
+            const primaryTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(leafletMap);
+
+            let fallbackTilesLoaded = false;
+            primaryTiles.on('tileerror', () => {
+                if (fallbackTilesLoaded) {
+                    return;
+                }
+                fallbackTilesLoaded = true;
+                L.tileLayer('https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+                }).addTo(leafletMap);
+            });
+
+            leafletMap.on('click', (event) => {
+                setSpotCoordinates(event.latlng.lat, event.latlng.lng);
+            });
+
+            if ('ResizeObserver' in window) {
+                mapResizeObserver = new ResizeObserver(() => scheduleMapResize());
+                mapResizeObserver.observe(mapElement);
+            }
+        } else {
+            leafletMap.setView([initialLat, initialLng], initialZoom);
+        }
+
+        if (hasExistingCoordinates) {
+            placeSpotMarker(initialLat, initialLng);
+        }
+
+        scheduleMapResize();
+    }
+
+    function showSpotMapAfterLayout() {
+        window.requestAnimationFrame(() => {
+            setTimeout(() => {
+                initializeSpotMap();
+                scheduleMapResize();
+            }, 50);
+        });
+    }
+
+    function scheduleMapResize() {
+        if (!leafletMap) {
+            return;
+        }
+
+        setTimeout(() => {
+            leafletMap.invalidateSize(true);
+            setTimeout(() => leafletMap.invalidateSize(true), 180);
+            setTimeout(() => leafletMap.invalidateSize(true), 420);
+        }, 80);
+    }
+
+    function setSpotCoordinates(latitude, longitude) {
+        const roundedLatitude = latitude.toFixed(6);
+        const roundedLongitude = longitude.toFixed(6);
+        latitudeInput.value = roundedLatitude;
+        longitudeInput.value = roundedLongitude;
+        placeSpotMarker(roundedLatitude, roundedLongitude);
+    }
+
+    function placeSpotMarker(latitude, longitude) {
+        const latLng = [Number(latitude), Number(longitude)];
+        if (!spotMarker) {
+            spotMarker = L.marker(latLng).addTo(leafletMap);
+        } else {
+            spotMarker.setLatLng(latLng);
+        }
+        spotMarker.bindPopup(`Вибрана точка: ${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`).openPopup();
+    }
+
+    function visibleRequiredFields() {
+        return panels[currentStep].querySelectorAll('input, textarea, select');
+    }
+
+    function validateStep() {
+        if (currentStep === 1 && isSpot() && (!latitudeInput.value || !longitudeInput.value)) {
+            alert('Оберіть точку водойми кліком по мапі, щоб автоматично заповнити координати.');
+            initializeSpotMap();
+            return false;
+        }
+
+        for (const field of visibleRequiredFields()) {
+            if (!field.checkValidity()) {
+                field.reportValidity();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function showStep(step) {
+        currentStep = Math.max(0, Math.min(step, panels.length - 1));
+        panels.forEach((panel, index) => panel.classList.toggle('hidden', index !== currentStep));
+        dots.forEach((dot, index) => {
+            dot.classList.toggle('bg-cyan-300', index === currentStep);
+            dot.classList.toggle('bg-white/20', index !== currentStep);
+        });
+        prevButton.classList.toggle('invisible', currentStep === 0);
+        nextButton.classList.toggle('hidden', currentStep === panels.length - 1);
+        submitButton.classList.toggle('hidden', currentStep !== panels.length - 1);
+
+        if (currentStep === 1 && isSpot()) {
+            showSpotMapAfterLayout();
+        }
+    }
+
+    nextButton.addEventListener('click', () => {
+        if (validateStep()) {
+            showStep(currentStep + 1);
+        }
+    });
+
+    prevButton.addEventListener('click', () => showStep(currentStep - 1));
+    typeSelect.addEventListener('change', updateTypeSections);
+
+    updateTypeSections();
+    showStep(0);
+</script>
+</body>
+</html>

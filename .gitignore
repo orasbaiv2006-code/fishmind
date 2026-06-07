@@ -1,0 +1,11 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
+*.tmp
+hs_err_pid*
+src/main/resources/static/uploads/
+*.doc
+*.docx

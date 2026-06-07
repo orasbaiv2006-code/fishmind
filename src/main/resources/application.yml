@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: fishing-knowledge-map
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fishing_knowledge}
+    username: ${DB_USERNAME:fishing}
+    password: ${DB_PASSWORD:fishing}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+
+server:
+  port: ${SERVER_PORT:8080}
+
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  embedding:
+    model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+    dimensions: ${GEMINI_EMBEDDING_DIMENSIONS:768}
+  base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+
+app:
+  webhook:
+    gitlab-secret: ${GITLAB_WEBHOOK_SECRET:change-me}
+  gitlab:
+    base-url: ${GITLAB_BASE_URL:https://gitlab.com/api/v4}
+    private-token: ${GITLAB_PRIVATE_TOKEN:}
+  indexer:
+    enabled: ${INDEXER_ENABLED:false}
+    poll-delay-ms: ${INDEXER_POLL_DELAY_MS:5000}

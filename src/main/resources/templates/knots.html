@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Довідник рибальських вузлів</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-white">
+<header class="border-b border-white/10 bg-slate-950/80 backdrop-blur">
+    <nav class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+        <a href="/" class="shrink-0 text-lg font-bold tracking-tight">FishMind</a>
+        <div class="flex w-full flex-wrap gap-2 text-sm text-slate-300 sm:w-auto sm:flex-nowrap sm:gap-4">
+            <a href="/" class="hover:text-cyan-300">Головна</a>
+            <a href="/spots" class="hover:text-cyan-300">Мапа водойм</a>
+            <a href="/reports" class="hover:text-cyan-300">Звіти та Нотатки</a>
+            <a href="/knots" class="text-cyan-300">Довідник Вузлів</a>
+            <a href="/add" class="hover:text-cyan-300">Додати нотатку</a>
+        </div>
+    </nav>
+</header>
+
+<main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <section class="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-amber-500/20 to-cyan-500/10 p-5 sm:mb-10 sm:p-8">
+        <p class="text-sm uppercase tracking-[0.3em] text-amber-100">Практичний довідник</p>
+        <h1 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">Довідник рибальських вузлів</h1>
+        <p class="mt-4 max-w-2xl text-slate-300">
+            Паломар, Кривавий вузол і Морквина з короткими інструкціями та ілюстраціями.
+            Цей розділ також індексується для ШІ-пошуку.
+        </p>
+    </section>
+
+    <section th:if="${noteSaved != null}" class="mb-6 rounded-3xl border border-emerald-300/30 bg-emerald-500/10 p-5 text-emerald-100" th:text="${noteSaved}">
+        Запис оновлено.
+    </section>
+
+    <section th:if="${noteError != null}" class="mb-6 rounded-3xl border border-red-300/30 bg-red-500/10 p-5 text-red-100" th:text="${noteError}">
+        Помилка.
+    </section>
+
+    <section th:if="${#lists.isEmpty(knots)}" class="rounded-3xl border border-dashed border-white/20 p-10 text-center text-slate-300">
+        Довідник ще не має вузлів. Перезапустіть застосунок або додайте новий вузол через форму.
+    </section>
+
+    <section class="space-y-6" th:if="${!#lists.isEmpty(knots)}">
+        <article th:each="knot : ${knots}"
+                 class="rounded-3xl border border-white/10 bg-white/5 p-4 shadow-2xl shadow-black/20 sm:p-6">
+            <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                    <h2 class="break-words text-xl font-bold sm:text-2xl" th:text="${knot.docId}">fishing-knot-palomar</h2>
+                    <p class="mt-1 break-words text-sm text-slate-400" th:text="${knot.filePath}">business/knots/palomar.md</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a th:href="@{/edit/{id}(id=${knot.id})}"
+                       class="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-4 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/20">
+                        Редагувати
+                    </a>
+                    <a th:href="@{/delete/{id}(id=${knot.id})}"
+                       class="rounded-full border border-red-300/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-100 hover:bg-red-500/20"
+                       onclick="return confirm('Видалити цей вузол з бази знань?')">
+                        Видалити
+                    </a>
+                </div>
+            </div>
+
+            <div class="overflow-hidden break-words rounded-2xl bg-slate-900/70 p-4 leading-7 text-slate-300 sm:p-5 [&_a]:mx-1"
+                 th:utext="${@markdownRenderService.render(knot.content)}">
+                Контент вузла.
+            </div>
+        </article>
+    </section>
+</main>
+</body>
+</html>
